@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCdle - Freestyle Hub Premium</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700;900&family=Space+Grotesk:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #0B0F19;
+            color: #E2E8F0;
+            overflow-x: hidden;
+            margin: 0;
+        }
+        
+        h1, h2, h3, .brand { font-family: 'Space Grotesk', sans-serif; }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade { animation: fadeIn 0.4s ease-out forwards; }
+        
+        @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 40% { transform: scale(1.1); } 100% { transform: scale(1); opacity: 1; } }
+        .animate-pop { animation: popIn 0.3s ease-out forwards; }
+        
+        @keyframes flipIn { 0% { transform: rotateX(-90deg); opacity: 0; } 100% { transform: rotateX(0deg); opacity: 1; } }
+        .flip-reveal { animation: flipIn 0.5s ease-out forwards; transform-style: preserve-3d; }
+
+        /* Wordle Grid Corrected */
+        .wordle-cell {
+            width: clamp(2.5rem, 8vw, 4rem);
+            height: clamp(3rem, 10vw, 4.5rem);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(1.5rem, 5vw, 2.2rem);
+            font-weight: 900;
+            text-transform: uppercase;
+            border: 2px solid #334155;
+            border-radius: 8px;
+            background-color: #0f172a;
+            transition: all 0.2s ease;
+        }
+        .cell-filled { border-color: #64748b; transform: scale(1.05); }
+        .cell-correct { background-color: #10b981; border-color: #10b981; color: white; }
+        .cell-present { background-color: #f59e0b; border-color: #f59e0b; color: white; }
+        .cell-absent { background-color: #1e293b; border-color: #1e293b; color: #64748b; }
+
+        /* Connections */
+        .conn-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+        @media(max-width: 500px) { .conn-grid { gap: 4px; } }
+        .conn-item {
+            aspect-ratio: 16/11;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-weight: 700;
+            font-size: clamp(0.7rem, 2.5vw, 1rem);
+            background-color: #1e293b;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+            padding: 4px;
+            border: 2px solid transparent;
+        }
+        .conn-item:hover { background-color: #334155; }
+        .conn-selected { background-color: #6366f1 !important; color: white; border-color: #818cf8; transform: scale(0.95); }
+        .solved-group-0 { background-color: #f59e0b; color: #fff; }
+        .solved-group-1 { background-color: #10b981; color: #fff; }
+        .solved-group-2 { background-color: #0ea5e9; color: #fff; }
+        .solved-group-3 { background-color: #8b5cf6; color: #fff; }
+
+        /* Keyboard */
+        .kb-row { display: flex; justify-content: center; gap: 4px; margin-bottom: 6px; width: 100%; max-width: 500px; }
+        .kb-key {
+            flex: 1;
+            padding: 14px 0;
+            border-radius: 6px;
+            background: #334155;
+            font-weight: bold;
+            font-size: clamp(0.7rem, 2.5vw, 1rem);
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.1s;
+        }
+        .kb-key:active { transform: scale(0.9); }
+        .kb-correct { background: #10b981; color: white; }
+        .kb-present { background: #f59e0b; color: white; }
+        .kb-absent { background: #1e293b; color: #475569; }
+        
+        .modal-bg { background-color: rgba(11, 15, 25, 0.9); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header Navigation -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="showLobby()">
+                <div class="bg-gradient-to-br from-indigo-500 to-purple-600 p-2 rounded-lg text-white font-black leading-none brand shadow-lg shadow-indigo-500/30">MC<br>DLE</div>
+                <h1 class="text-2xl font-bold tracking-wider brand hidden sm:block">LA CENTRAL</h1>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 flex flex-col relative">
+
+        <!-- LOBBY VIEW -->
+        <div id="view-lobby" class="flex flex-col gap-8 animate-fade w-full max-w-4xl mx-auto py-8">
+            <div class="text-center space-y-3 mb-4">
+                <h2 class="text-4xl md:text-5xl font-black brand bg-gradient-to-r from-cyan-400 to-purple-500 bg-clip-text text-transparent">JUEGOS DIARIOS</h2>
+            </div>
+
+            <!-- Timer Contenedor -->
+            <div class="text-center p-5 bg-slate-800/40 border border-slate-700 rounded-2xl shadow-inner mb-2 w-full max-w-sm mx-auto">
+                <p class="text-xs text-slate-400 uppercase tracking-widest font-bold mb-1">Próxima actualización en</p>
+                <div class="text-3xl font-black font-mono text-indigo-400 tracking-wider" id="countdown-timer">00:00:00</div>
+                <p class="text-[10px] text-slate-500 mt-2" id="date-display"></p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- MCdle Card -->
+                <div class="group relative bg-slate-800/60 border border-slate-700 rounded-2xl p-6 hover:bg-slate-800 transition-all cursor-pointer overflow-hidden shadow-xl" onclick="loadMode('mcdle')">
+                    <div class="absolute -right-10 -top-10 bg-indigo-500/20 w-32 h-32 rounded-full blur-3xl group-hover:bg-indigo-500/40 transition-all"></div>
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="bg-indigo-500/20 text-indigo-400 p-3 rounded-xl border border-indigo-500/30">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                        </div>
+                        <span id="status-mcdle" class="text-xs font-bold uppercase tracking-widest bg-slate-700 px-2 py-1 rounded-md text-slate-300">JUGAR</span>
+                    </div>
+                    <h3 class="text-2xl font-bold brand mb-2 group-hover:text-indigo-400 transition-colors">MCdle</h3>
+                    <p class="text-sm text-slate-400">Adivina el MC del día con pistas exactas de Wordle.</p>
+                </div>
+
+                <!-- Connections Card -->
+                <div class="group relative bg-slate-800/60 border border-slate-700 rounded-2xl p-6 hover:bg-slate-800 transition-all cursor-pointer overflow-hidden shadow-xl" onclick="loadMode('connections')">
+                    <div class="absolute -right-10 -top-10 bg-emerald-500/20 w-32 h-32 rounded-full blur-3xl group-hover:bg-emerald-500/40 transition-all"></div>
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="bg-emerald-500/20 text-emerald-400 p-3 rounded-xl border border-emerald-500/30">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                        </div>
+                        <span id="status-connections" class="text-xs font-bold uppercase tracking-widest bg-slate-700 px-2 py-1 rounded-md text-slate-300">JUGAR</span>
+                    </div>
+                    <h3 class="text-2xl font-bold brand mb-2 group-hover:text-emerald-400 transition-colors">Conexiones</h3>
+                    <p class="text-sm text-slate-400">Agrupa a los 16 freestylers en 4 categorías ocultas.</p>
+                </div>
+
+                <!-- Batalla Card -->
+                <div class="group relative bg-slate-800/60 border border-slate-700 rounded-2xl p-6 hover:bg-slate-800 transition-all cursor-pointer overflow-hidden shadow-xl" onclick="loadMode('batalla')">
+                    <div class="absolute -right-10 -top-10 bg-rose-500/20 w-32 h-32 rounded-full blur-3xl group-hover:bg-rose-500/40 transition-all"></div>
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="bg-rose-500/20 text-rose-400 p-3 rounded-xl border border-rose-500/30">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"></path></svg>
+                        </div>
+                        <span id="status-batalla" class="text-xs font-bold uppercase tracking-widest bg-slate-700 px-2 py-1 rounded-md text-slate-300">JUGAR</span>
+                    </div>
+                    <h3 class="text-2xl font-bold brand mb-2 group-hover:text-rose-400 transition-colors">Recordar Batalla</h3>
+                    <p class="text-sm text-slate-400">¿Quién se llevó la victoria en este enfrentamiento histórico?</p>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- VIEW: MCDLE -->
+        <div id="view-mcdle" class="hidden flex-col items-center gap-6 animate-fade w-full max-w-2xl mx-auto py-4">
+            <div class="text-center">
+                <span class="bg-indigo-500/20 text-indigo-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border border-indigo-500/30">MODO DIARIO</span>
+                <h2 class="text-3xl font-black brand mt-3">MCdle</h2>
+            </div>
+            
+            <div id="mcdle-board" class="w-full"></div>
+            <div id="mcdle-msg" class="h-6 font-bold text-center text-rose-400"></div>
+
+            <div id="keyboard" class="w-full flex flex-col items-center mt-2 px-2 transition-opacity">
+                <div class="kb-row">
+                    <button class="kb-key" onclick="handleKey('Q')">Q</button><button class="kb-key" onclick="handleKey('W')">W</button><button class="kb-key" onclick="handleKey('E')">E</button><button class="kb-key" onclick="handleKey('R')">R</button><button class="kb-key" onclick="handleKey('T')">T</button><button class="kb-key" onclick="handleKey('Y')">Y</button><button class="kb-key" onclick="handleKey('U')">U</button><button class="kb-key" onclick="handleKey('I')">I</button><button class="kb-key" onclick="handleKey('O')">O</button><button class="kb-key" onclick="handleKey('P')">P</button>
+                </div>
+                <div class="kb-row">
+                    <button class="kb-key" onclick="handleKey('A')">A</button><button class="kb-key" onclick="handleKey('S')">S</button><button class="kb-key" onclick="handleKey('D')">D</button><button class="kb-key" onclick="handleKey('F')">F</button><button class="kb-key" onclick="handleKey('G')">G</button><button class="kb-key" onclick="handleKey('H')">H</button><button class="kb-key" onclick="handleKey('J')">J</button><button class="kb-key" onclick="handleKey('K')">K</button><button class="kb-key" onclick="handleKey('L')">L</button><button class="kb-key" onclick="handleKey('Ñ')">Ñ</button>
+                </div>
+                <div class="kb-row">
+                    <button class="kb-key !flex-[1.5]" onclick="handleKey('ENTER')">ENVIAR</button><button class="kb-key" onclick="handleKey('Z')">Z</button><button class="kb-key" onclick="handleKey('X')">X</button><button class="kb-key" onclick="handleKey('C')">C</button><button class="kb-key" onclick="handleKey('V')">V</button><button class="kb-key" onclick="handleKey('B')">B</button><button class="kb-key" onclick="handleKey('N')">N</button><button class="kb-key" onclick="handleKey('M')">M</button><button class="kb-key !flex-[1.5]" onclick="handleKey('BACKSPACE')">⌫</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: CONNECTIONS -->
+        <div id="view-connections" class="hidden flex-col items-center gap-6 animate-fade w-full max-w-2xl mx-auto py-4">
+            <div class="text-center">
+                <span class="bg-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border border-emerald-500/30">MODO DIARIO</span>
+                <h2 class="text-3xl font-black brand mt-3">Conexiones</h2>
+                <div class="mt-2 text-sm font-bold">Vidas: <span id="conn-lives" class="text-rose-500 text-lg">4</span></div>
+            </div>
+            <div id="conn-board" class="conn-grid w-full transition-opacity"></div>
+            <div class="flex gap-4 mt-2" id="conn-controls">
+                <button onclick="connShuffle()" class="border border-slate-600 hover:bg-slate-700 text-slate-300 font-bold py-3 px-6 rounded-xl transition-colors text-xs uppercase tracking-wider shadow-md">Desordenar</button>
+                <button onclick="connDeselectAll()" class="border border-slate-600 hover:bg-slate-700 text-slate-300 font-bold py-3 px-6 rounded-xl transition-colors text-xs uppercase tracking-wider shadow-md">Limpiar</button>
+                <button onclick="connSubmit()" id="conn-submit-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 px-8 rounded-xl transition-colors text-xs uppercase tracking-wider opacity-50 cursor-not-allowed shadow-lg" disabled>Enviar</button>
+            </div>
+            <div id="conn-msg" class="h-6 text-center font-bold text-rose-400"></div>
+        </div>
+
+        <!-- VIEW: RECORDAR BATALLA -->
+        <div id="view-batalla" class="hidden flex-col items-center gap-8 animate-fade w-full max-w-xl mx-auto py-4">
+            <div class="text-center">
+                <span class="bg-rose-500/20 text-rose-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border border-rose-500/30">MODO DIARIO</span>
+                <h2 class="text-3xl font-black brand mt-3">Recordar Batalla</h2>
+            </div>
+            <div class="bg-slate-800/80 border-2 border-slate-700 rounded-3xl p-8 w-full shadow-2xl relative overflow-hidden transition-opacity" id="batalla-board">
+                <div class="absolute -top-20 -right-20 bg-rose-500/10 w-64 h-64 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="flex flex-col items-center text-center gap-4 relative z-10">
+                    <div class="bg-slate-900 border border-slate-700 px-6 py-3 rounded-full mb-4 shadow-inner">
+                        <p id="batalla-evento" class="text-lg font-black brand tracking-wider text-rose-400"></p>
+                        <p id="batalla-metadata" class="text-xs font-mono text-slate-400 mt-1"></p>
+                    </div>
+                    <div class="flex items-center gap-4 w-full mt-2">
+                        <button id="btn-mc1" onclick="guessBatalla(1)" class="flex-1 bg-slate-700 hover:bg-indigo-600 border border-slate-600 hover:border-indigo-400 text-white font-bold text-lg md:text-xl py-6 rounded-2xl transition-all shadow-lg active:scale-95 break-words"></button>
+                        <span class="font-black text-slate-500 italic text-2xl">VS</span>
+                        <button id="btn-mc2" onclick="guessBatalla(2)" class="flex-1 bg-slate-700 hover:bg-indigo-600 border border-slate-600 hover:border-indigo-400 text-white font-bold text-lg md:text-xl py-6 rounded-2xl transition-all shadow-lg active:scale-95 break-words"></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- UNIFIED RESULT MODAL (VICTORY / DEFEAT) -->
+        <div id="unified-result-overlay" class="fixed inset-0 modal-bg flex flex-col items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300 z-[100]">
+            <div class="bg-slate-900 border-2 border-slate-700 p-8 rounded-3xl shadow-2xl flex flex-col items-center max-w-sm w-full mx-4 relative overflow-hidden">
+                <div class="absolute -top-20 -right-20 bg-indigo-500/10 w-64 h-64 rounded-full blur-3xl pointer-events-none"></div>
+                <div id="unified-icon-container" class="mb-4 z-10"></div>
+                <h3 id="unified-result-title" class="text-2xl md:text-3xl font-black mb-2 text-center z-10 brand"></h3>
+                <p id="unified-result-desc" class="text-slate-300 text-center z-10 mb-8 font-medium"></p>
+                
+                <div class="flex flex-col gap-3 z-10 w-full">
+                    <button onclick="closeUnifiedModal()" class="w-full border-2 border-slate-600 hover:bg-slate-800 text-slate-300 font-bold py-3 rounded-xl transition-colors text-sm uppercase tracking-widest">Ver Tablero del Juego</button>
+                    <button onclick="showLobby()" class="w-full bg-white text-black font-black py-3 rounded-xl hover:bg-slate-200 transition-colors text-sm uppercase tracking-widest shadow-lg">Volver al Lobby</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const mcsData = [{"name": "Aczino", "country": "México", "categories": ["México", "Campeón Internacional (RB)"]}, {"name": "Chuty", "country": "España", "categories": ["España"]}, {"name": "Gazir", "country": "España", "categories": ["España", "25 años", "Le han ganado a Chuty y Aczino"]}, {"name": "Skone", "country": "España", "categories": ["España", "Campeón Internacional (RB)", "Le han ganado a Chuty y Aczino"]}, {"name": "Wos", "country": "Argentina", "categories": ["Argentina", "Campeón Internacional (RB)", "Quinto Escalon", "Retirado"]}, {"name": "Rapder", "country": "México", "categories": ["México", "Campeón Internacional (RB)", "Le han ganado a Chuty y Aczino"]}, {"name": "Mecha", "country": "Argentina", "categories": ["Argentina", "25 años"]}, {"name": "El Menor", "country": "Chile", "categories": ["Chile", "Tecniqueros", "25 años", "Campeón Internacional (RB)"]}, {"name": "Larrix", "country": "Argentina", "categories": ["Argentina", "Le han ganado a Chuty y Aczino"]}, {"name": "Marithea", "country": "Colombia", "categories": ["Colombia"]}, {"name": "Valles-T", "country": "Colombia", "categories": ["Colombia"]}, {"name": "Teorema", "country": "Chile", "categories": ["Chile", "Le han ganado a Chuty y Aczino"]}, {"name": "Bnet", "country": "España", "categories": ["España", "Campeón Internacional (RB)", "Tecniqueros", "Retirado"]}, {"name": "Zasko", "country": "España", "categories": ["España", "Tecniqueros"]}, {"name": "Dtoke", "country": "Argentina", "categories": ["Argentina", "Campeón Internacional (RB)", "Retirado", "Quinto Escalon"]}, {"name": "Papo", "country": "Argentina", "categories": ["Argentina", "Retirado"]}, {"name": "Trueno", "country": "Argentina", "categories": ["Argentina", "Quinto Escalon", "25 años", "Retirado"]}, {"name": "Klan", "country": "Argentina", "categories": ["Argentina", "Quinto Escalon"]}, {"name": "Stuart", "country": "Argentina", "categories": ["Argentina"]}, {"name": "Jaze", "country": "Perú", "categories": ["Perú", "Retirado"]}, {"name": "Nekroos", "country": "Perú", "categories": ["Perú"]}, {"name": "Stick", "country": "Perú", "categories": ["Perú"]}, {"name": "Choque", "country": "Perú", "categories": ["Perú"]}, {"name": "Letra", "country": "Venezuela", "categories": ["Venezuela", "FMS Caribe"]}, {"name": "Chang", "country": "Venezuela", "categories": ["Venezuela"]}, {"name": "Piezas", "country": "España", "categories": ["España", "Pre", "Paron", "Retirado"]}, {"name": "Rayden", "country": "España", "categories": ["España", "Campeón Internacional (RB)", "Pre", "Paron", "Retirado"]}, {"name": "Noult", "country": "España", "categories": ["España", "Campeón Internacional (RB)", "Pre", "Paron", "Retirado"]}, {"name": "Hadrian", "country": "México", "categories": ["México", "Campeón Internacional (RB)", "Pre", "Paron", "Retirado"]}, {"name": "Lobo Estepario", "country": "México", "categories": ["México"]}, {"name": "Jony Beltran", "country": "México", "categories": ["México"]}, {"name": "Yoiker", "country": "México", "categories": ["México"]}, {"name": "Skiper", "country": "México", "categories": ["México"]}, {"name": "Zticma", "country": "México", "categories": ["México"]}, {"name": "RC", "country": "México", "categories": ["México"]}, {"name": "Sweet Pain", "country": "España", "categories": ["España"]}, {"name": "Mnak", "country": "España", "categories": ["España"]}, {"name": "Tirpa", "country": "España", "categories": ["España", "Retirado"]}, {"name": "Blon", "country": "España", "categories": ["España", "Retirado"]}, {"name": "Sara Socas", "country": "España", "categories": ["España", "Retirado"]}, {"name": "Mister Ego", "country": "España", "categories": ["España", "Retirado"]}, {"name": "Invert", "country": "España", "categories": ["España", "Campeón Internacional (RB)", "Retirado"]}, {"name": "Force", "country": "España", "categories": ["España", "Retirado"]}, {"name": "Errece", "country": "España", "categories": ["España", "Retirado"]}, {"name": "Basek", "country": "Chile", "categories": ["Chile", "Pre", "Paron"]}, {"name": "Acertijo", "country": "Chile", "categories": ["Chile"]}, {"name": "Jokker", "country": "Chile", "categories": ["Chile"]}, {"name": "Rodamiento", "country": "Chile", "categories": ["Chile", "25 años"]}, {"name": "Duki", "country": "Argentina", "categories": ["Argentina", "Quinto Escalon", "Retirado"]}, {"name": "YSY A", "country": "Argentina", "categories": ["Argentina", "Quinto Escalon", "Retirado"]}, {"name": "MKS", "country": "Argentina", "categories": ["Argentina", "Quinto Escalon", "Retirado"]}, {"name": "Wolf", "country": "Argentina", "categories": ["Argentina", "Quinto Escalon"]}, {"name": "Replik", "country": "Argentina", "categories": ["Argentina", "Quinto Escalon", "25 años", "Retirado"]}, {"name": "Lit Killah", "country": "Argentina", "categories": ["Argentina", "Quinto Escalon", "Retirado"]}, {"name": "Dani", "country": "Argentina", "categories": ["Argentina", "Quinto Escalon", "Retirado"]}, {"name": "Cacha", "country": "Argentina", "categories": ["Argentina"]}, {"name": "Sony", "country": "Argentina", "categories": ["Argentina"]}, {"name": "Nacho", "country": "Argentina", "categories": ["Argentina", "25 años"]}, {"name": "Sub", "country": "Argentina", "categories": ["Argentina", "Retirado"]}, {"name": "Jaff", "country": "Argentina", "categories": ["Argentina", "25 años"]}, {"name": "Dybbuk", "country": "Argentina", "categories": ["Argentina", "25 años"]}, {"name": "Jesse Pungaz", "country": "Argentina", "categories": ["Argentina"]}, {"name": "Exe", "country": "Argentina", "categories": ["Argentina", "25 años"]}, {"name": "Lokillo", "country": "Colombia", "categories": ["Colombia"]}, {"name": "Carpediem", "country": "Colombia", "categories": ["Colombia"]}, {"name": "Filósofo", "country": "Colombia", "categories": ["Colombia"]}, {"name": "Elevn", "country": "Colombia", "categories": ["Colombia", "Retirado"]}, {"name": "Airon", "country": "Colombia", "categories": ["Colombia"]}, {"name": "SNK", "country": "Costa Rica", "categories": ["FMS Caribe"]}, {"name": "Yartzi", "country": "Puerto Rico", "categories": ["FMS Caribe"]}, {"name": "Reverse", "country": "Cuba", "categories": ["FMS Caribe", "25 años"]}, {"name": "Ritmodelia", "country": "Guatemala", "categories": ["FMS Caribe"]}, {"name": "Aldahir", "country": "Panamá", "categories": ["FMS Caribe"]}, {"name": "Jota", "country": "Perú", "categories": ["Perú"]}, {"name": "BlackCode", "country": "Venezuela", "categories": ["Venezuela"]}, {"name": "Metalingüística", "country": "Chile", "categories": ["Chile", "Tecniqueros", "25 años"]}, {"name": "Compare Flow", "country": "España", "categories": ["España", "Tecniqueros", "Retirado"]}, {"name": "BTA", "country": "España", "categories": ["España", "Tecniqueros"]}, {"name": "Clapp", "country": "Chile", "categories": ["Chile", "Tecniqueros"]}, {"name": "Hander", "country": "España", "categories": ["España"]}, {"name": "Le33", "country": "España", "categories": ["España", "Tecniqueros", "25 años"]}, {"name": "Zaina", "country": "Argentina", "categories": ["Argentina", "25 años"]}, {"name": "Tata", "country": "Argentina", "categories": ["Argentina", "Retirado"]}, {"name": "Kódigo", "country": "Argentina", "categories": ["Argentina", "FMS Caribe"]}, {"name": "El B", "country": "Cuba", "categories": ["Pre", "Paron", "Retirado"]}, {"name": "Frescolate", "country": "Argentina", "categories": ["Argentina", "Campeón Internacional (RB)", "Pre", "Paron", "Retirado"]}, {"name": "Eude", "country": "España", "categories": ["España", "Pre", "Paron", "Retirado"]}, {"name": "Arkano", "country": "España", "categories": ["España", "Campeón Internacional (RB)", "Retirado", "Pre", "Paron"]}, {"name": "Vijay Kesh", "country": "Perú", "categories": ["Perú", "25 años"]}, {"name": "Kian", "country": "Perú", "categories": ["Perú", "25 años"]}, {"name": "Skill", "country": "Perú", "categories": ["Perú", "25 años"]}, {"name": "Jair Wong", "country": "Perú", "categories": ["Perú"]}, {"name": "Dominic", "country": "México", "categories": ["México"]}, {"name": "Nitro", "country": "Chile", "categories": ["Chile"]}, {"name": "Ricto", "country": "Chile", "categories": ["Chile", "Tecniqueros", "Retirado"]}, {"name": "McKlopedia", "country": "Venezuela", "categories": ["Venezuela", "Pre", "Paron", "Retirado"]}, {"name": "Akapellah", "country": "Venezuela", "categories": ["Venezuela", "Retirado"]}, {"name": "Kaiser", "country": "Chile", "categories": ["Chile", "FMS Caribe"]}];
+        const batallasData = [{"evento": "Red Bull Internacional", "year": "2023", "country": "Colombia", "mc1": "Chuty", "mc2": "Aczino", "ganador": "Chuty"}, {"evento": "Red Bull Internacional", "year": "2019", "country": "España", "mc1": "Aczino", "mc2": "Wos", "ganador": "Aczino"}, {"evento": "Red Bull Internacional", "year": "2017", "country": "México", "mc1": "Wos", "mc2": "Skone", "ganador": "Wos"}, {"evento": "FMS España T7", "year": "2024", "country": "España", "mc1": "Chuty", "mc2": "Gazir", "ganador": "Chuty"}, {"evento": "Red Bull Internacional", "year": "2016", "country": "Perú", "mc1": "Aczino", "mc2": "Jota", "ganador": "Jota"}, {"evento": "Red Bull España", "year": "2017", "country": "España", "mc1": "Chuty", "mc2": "Force", "ganador": "Chuty"}, {"evento": "Red Bull Argentina", "year": "2017", "country": "Argentina", "mc1": "Wos", "mc2": "Klan", "ganador": "Wos"}, {"evento": "FMS Internacional", "year": "2022", "country": "México", "mc1": "Blon", "mc2": "Aczino", "ganador": "Aczino"}, {"evento": "God Level Todo o Nada", "year": "2023", "country": "Colombia", "mc1": "Lobo Estepario", "mc2": "Gazir", "ganador": "Lobo Estepario"}, {"evento": "FMS España T4", "year": "2020", "country": "España", "mc1": "Bnet", "mc2": "Gazir", "ganador": "Bnet"}, {"evento": "Red Bull México", "year": "2022", "country": "México", "mc1": "Yoiker", "mc2": "Skiper", "ganador": "Yoiker"}, {"evento": "Red Bull Chile", "year": "2022", "country": "Chile", "mc1": "Teorema", "mc2": "Jokker", "ganador": "Jokker"}, {"evento": "Red Bull Argentina", "year": "2019", "country": "Argentina", "mc1": "MKS", "mc2": "Mecha", "ganador": "MKS"}, {"evento": "FMS Argentina T3", "year": "2020", "country": "Argentina", "mc1": "Stuart", "mc2": "Klan", "ganador": "Klan"}, {"evento": "FMS Chile T2", "year": "2021", "country": "Chile", "mc1": "Teorema", "mc2": "Acertijo", "ganador": "Teorema"}];
+
+        // --- HASH & SEED LOGIC ---
+        function getDailySeed() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        }
+        const todayStr = getDailySeed();
+
+        function mulberry32(a) {
+            return function() {
+              var t = a += 0x6D2B79F5;
+              t = Math.imul(t ^ t >>> 15, t | 1);
+              t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+              return ((t ^ t >>> 14) >>> 0) / 4294967296;
+            }
+        }
+
+        function hashString(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) hash = Math.imul(31, hash) + str.charCodeAt(i) | 0;
+            return hash;
+        }
+        const dailyRandom = mulberry32(hashString(todayStr));
+
+        // --- TIMER LOGIC ---
+        function startTimer() {
+            function update() {
+                const now = new Date();
+                const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+                const diff = tomorrow - now;
+                const h = String(Math.floor((diff / (1000 * 60 * 60)) % 24)).padStart(2, '0');
+                const m = String(Math.floor((diff / 1000 / 60) % 60)).padStart(2, '0');
+                const s = String(Math.floor((diff / 1000) % 60)).padStart(2, '0');
+                document.getElementById('countdown-timer').innerText = `${h}:${m}:${s}`;
+                
+                const formatOpts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                document.getElementById('date-display').innerText = "EDICIÓN: " + now.toLocaleDateString('es-ES', formatOpts).toUpperCase();
+            }
+            update();
+            setInterval(update, 1000);
+        }
+
+        // --- STATE MANAGEMENT ---
+        function isLocked(mode) {
+            return localStorage.getItem(`played_${mode}_${todayStr}`) === 'true';
+        }
+        
+        function lockMode(mode, won, title, desc) {
+            localStorage.setItem(`played_${mode}_${todayStr}`, 'true');
+            localStorage.setItem(`status_${mode}_${todayStr}`, won ? 'won' : 'lost');
+            localStorage.setItem(`title_${mode}_${todayStr}`, title);
+            localStorage.setItem(`desc_${mode}_${todayStr}`, desc);
+            updateLobbyStatus();
+        }
+
+        function updateLobbyStatus() {
+            const modes = ['mcdle', 'connections', 'batalla'];
+            modes.forEach(mode => {
+                const statusEl = document.getElementById(`status-${mode}`);
+                if (isLocked(mode)) {
+                    const won = localStorage.getItem(`status_${mode}_${todayStr}`) === 'won';
+                    statusEl.innerText = won ? 'Completado ✓' : 'Fallado ✕';
+                    statusEl.className = won ? 'text-xs font-bold uppercase tracking-widest bg-emerald-900/50 border border-emerald-500/50 text-emerald-400 px-2 py-1 rounded-md' 
+                                            : 'text-xs font-bold uppercase tracking-widest bg-rose-900/50 border border-rose-500/50 text-rose-400 px-2 py-1 rounded-md';
+                } else {
+                    statusEl.innerText = 'Jugar Ahora';
+                    statusEl.className = 'text-xs font-bold uppercase tracking-widest bg-indigo-900/50 border border-indigo-500/50 text-indigo-400 px-2 py-1 rounded-md';
+                }
+            });
+        }
+
+        // --- UNIFIED MODAL OVERLAY ---
+        function showUnifiedModal(isWin, title, desc) {
+            const overlay = document.getElementById('unified-result-overlay');
+            const icon = document.getElementById('unified-icon-container');
+            const titleEl = document.getElementById('unified-result-title');
+            const descEl = document.getElementById('unified-result-desc');
+
+            if (isWin) {
+                icon.innerHTML = `<div class="bg-emerald-500 rounded-full p-4 shadow-[0_0_30px_rgba(16,185,129,0.5)]"><svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg></div>`;
+                titleEl.className = "text-2xl md:text-3xl font-black mb-2 text-emerald-400 brand text-center";
+            } else {
+                icon.innerHTML = `<div class="bg-rose-500 rounded-full p-4 shadow-[0_0_30px_rgba(244,63,94,0.5)]"><svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"></path></svg></div>`;
+                titleEl.className = "text-2xl md:text-3xl font-black mb-2 text-rose-400 brand text-center";
+            }
+
+            titleEl.innerText = title;
+            descEl.innerText = desc;
+            overlay.classList.remove('pointer-events-none', 'opacity-0');
+            overlay.classList.add('opacity-100');
+        }
+
+        function closeUnifiedModal() {
+            const overlay = document.getElementById('unified-result-overlay');
+            overlay.classList.add('pointer-events-none', 'opacity-0');
+            overlay.classList.remove('opacity-100');
+        }
+
+        // --- NAVIGATION CONTROLLER ---
+        function showLobby() {
+            closeUnifiedModal();
+            document.getElementById('view-lobby').classList.remove('hidden');
+            document.getElementById('view-mcdle').classList.add('hidden');
+            document.getElementById('view-connections').classList.add('hidden');
+            document.getElementById('view-batalla').classList.add('hidden');
+            updateLobbyStatus();
+        }
+
+        function loadMode(mode) {
+            document.getElementById('view-lobby').classList.add('hidden');
+            document.getElementById('view-mcdle').classList.add('hidden');
+            document.getElementById('view-connections').classList.add('hidden');
+            document.getElementById('view-batalla').classList.add('hidden');
+
+            const view = document.getElementById(`view-${mode}`);
+            view.classList.remove('hidden');
+            view.classList.add('flex');
+
+            if (mode === 'mcdle') initMCdle();
+            else if (mode === 'connections') initConnections();
+            else if (mode === 'batalla') initBatalla();
+
+            // Re-entry to completed games
+            if (isLocked(mode)) {
+                const won = localStorage.getItem(`status_${mode}_${todayStr}`) === 'won';
+                const title = localStorage.getItem(`title_${mode}_${todayStr}`);
+                const desc = localStorage.getItem(`desc_${mode}_${todayStr}`);
+                showUnifiedModal(won, title, desc);
+                
+                // Disable active board interactivity to make it read-only
+                if (mode === 'mcdle') {
+                    document.removeEventListener('keydown', physicalKeyboardHandler);
+                    document.getElementById('keyboard').style.pointerEvents = 'none';
+                    document.getElementById('keyboard').style.opacity = '0.3';
+                } else if (mode === 'connections') {
+                    document.getElementById('conn-board').style.pointerEvents = 'none';
+                    document.getElementById('conn-controls').style.pointerEvents = 'none';
+                    document.getElementById('conn-controls').style.opacity = '0.3';
+                } else if (mode === 'batalla') {
+                    document.getElementById('batalla-board').style.pointerEvents = 'none';
+                    document.getElementById('btn-mc1').disabled = true;
+                    document.getElementById('btn-mc2').disabled = true;
+                }
+            } else {
+                // Enable controls
+                if (mode === 'mcdle') {
+                    document.getElementById('keyboard').style.pointerEvents = 'auto';
+                    document.getElementById('keyboard').style.opacity = '1';
+                } else if (mode === 'connections') {
+                    document.getElementById('conn-board').style.pointerEvents = 'auto';
+                    document.getElementById('conn-controls').style.pointerEvents = 'auto';
+                    document.getElementById('conn-controls').style.opacity = '1';
+                } else if (mode === 'batalla') {
+                    document.getElementById('batalla-board').style.pointerEvents = 'auto';
+                    document.getElementById('btn-mc1').disabled = false;
+                    document.getElementById('btn-mc2').disabled = false;
+                }
+            }
+        }
+
+        // --- MCDLE ---
+        let mcdleTarget = "", mcdleTargetClean = "";
+        const mcdleAttempts = 6;
+        let mcdleCurrentAttempt = 0, mcdleCurrentCol = 0, mcdleGrid = [];
+
+        function cleanString(str) {
+            return str.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z]/g, "").toUpperCase();
+        }
+
+        function initMCdle() {
+            const validPool = mcsData.filter(m => { let cl = cleanString(m.name); return cl.length >= 3 && cl.length <= 10; });
+            const dailyIdx = Math.floor(dailyRandom() * validPool.length);
+            mcdleTarget = validPool[dailyIdx].name;
+            mcdleTargetClean = cleanString(mcdleTarget);
+            
+            mcdleCurrentAttempt = 0;
+            mcdleCurrentCol = 0;
+            mcdleGrid = Array(mcdleAttempts).fill().map(() => Array(mcdleTargetClean.length).fill(''));
+            
+            const board = document.getElementById('mcdle-board');
+            board.innerHTML = '';
+            
+            // Build Proper Wordle Grid Rows (Horizontal Setup)
+            for (let r = 0; r < mcdleAttempts; r++) {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = "flex gap-2 justify-center mb-2 w-full";
+                for (let c = 0; c < mcdleTargetClean.length; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'wordle-cell';
+                    cell.id = `cell-${r}-${c}`;
+                    rowDiv.appendChild(cell);
+                }
+                board.appendChild(rowDiv);
+            }
+            
+            document.querySelectorAll('.kb-key').forEach(k => k.classList.remove('kb-correct', 'kb-present', 'kb-absent'));
+            document.getElementById('mcdle-msg').innerText = '';
+            document.addEventListener('keydown', physicalKeyboardHandler);
+        }
+
+        function physicalKeyboardHandler(e) {
+            if (document.getElementById('view-mcdle').classList.contains('hidden') || isLocked('mcdle')) return;
+            const key = e.key.toUpperCase();
+            if (key === 'ENTER' || key === 'BACKSPACE') handleKey(key);
+            else if (/^[A-ZÑ]$/.test(key)) handleKey(key);
+        }
+
+        function handleKey(key) {
+            if (isLocked('mcdle')) return;
+            
+            if (key === 'BACKSPACE') {
+                if (mcdleCurrentCol > 0) {
+                    mcdleCurrentCol--;
+                    mcdleGrid[mcdleCurrentAttempt][mcdleCurrentCol] = '';
+                    updateMCdleCell(mcdleCurrentAttempt, mcdleCurrentCol, '');
+                }
+            } else if (key === 'ENTER') {
+                if (mcdleCurrentCol === mcdleTargetClean.length) checkMCdleRow();
+                else showMessage('Faltan letras en esta fila', 'mcdle-msg');
+            } else {
+                if (mcdleCurrentCol < mcdleTargetClean.length) {
+                    mcdleGrid[mcdleCurrentAttempt][mcdleCurrentCol] = key;
+                    updateMCdleCell(mcdleCurrentAttempt, mcdleCurrentCol, key);
+                    mcdleCurrentCol++;
+                }
+            }
+        }
+
+        function updateMCdleCell(r, c, val) {
+            const el = document.getElementById(`cell-${r}-${c}`);
+            el.innerText = val;
+            if (val) el.classList.add('cell-filled');
+            else el.classList.remove('cell-filled');
+        }
+
+        function showMessage(msg, targetId) {
+            const el = document.getElementById(targetId);
+            el.innerText = msg;
+            el.classList.add('animate-pop');
+            setTimeout(() => { el.innerText = ''; el.classList.remove('animate-pop'); }, 2000);
+        }
+
+        function checkMCdleRow() {
+            const guessArr = mcdleGrid[mcdleCurrentAttempt];
+            const guess = guessArr.join('');
+            let targetArr = mcdleTargetClean.split('');
+            let results = Array(mcdleTargetClean.length).fill('absent');
+            
+            // Exacts
+            for (let i = 0; i < mcdleTargetClean.length; i++) {
+                if (guessArr[i] === targetArr[i]) {
+                    results[i] = 'correct';
+                    targetArr[i] = null;
+                }
+            }
+            // Positional
+            for (let i = 0; i < mcdleTargetClean.length; i++) {
+                if (results[i] !== 'correct' && targetArr.includes(guessArr[i])) {
+                    results[i] = 'present';
+                    targetArr[targetArr.indexOf(guessArr[i])] = null;
+                }
+            }
+            
+            // UI Update
+            for (let i = 0; i < mcdleTargetClean.length; i++) {
+                setTimeout(() => {
+                    const el = document.getElementById(`cell-${mcdleCurrentAttempt}-${i}`);
+                    el.classList.add('flip-reveal');
+                    el.classList.replace('cell-filled', `cell-${results[i]}`);
+                    
+                    document.querySelectorAll('.kb-key').forEach(btn => {
+                        if (btn.innerText === guessArr[i]) {
+                            if (results[i] === 'correct') {
+                                btn.classList.remove('kb-present', 'kb-absent'); btn.classList.add('kb-correct');
+                            } else if (results[i] === 'present' && !btn.classList.contains('kb-correct')) {
+                                btn.classList.remove('kb-absent'); btn.classList.add('kb-present');
+                            } else if (results[i] === 'absent' && !btn.classList.contains('kb-correct') && !btn.classList.contains('kb-present')) {
+                                btn.classList.add('kb-absent');
+                            }
+                        }
+                    });
+                }, i * 200);
+            }
+            
+            // Check win/loss
+            setTimeout(() => {
+                if (guess === mcdleTargetClean) {
+                    document.removeEventListener('keydown', physicalKeyboardHandler);
+                    const title = "¡MC DESCIFRADO!";
+                    const desc = `Excelente, adivinaste al MC del día: ${mcdleTarget} en ${mcdleCurrentAttempt + 1} intento(s).`;
+                    lockMode('mcdle', true, title, desc);
+                    showUnifiedModal(true, title, desc);
+                } else if (mcdleCurrentAttempt === mcdleAttempts - 1) {
+                    document.removeEventListener('keydown', physicalKeyboardHandler);
+                    const title = "¡INTENTOS AGOTADOS!";
+                    const desc = `El MC oculto del día era: ${mcdleTarget}. Suerte mañana.`;
+                    lockMode('mcdle', false, title, desc);
+                    showUnifiedModal(false, title, desc);
+                } else {
+                    mcdleCurrentAttempt++;
+                    mcdleCurrentCol = 0;
+                }
+            }, mcdleTargetClean.length * 200 + 300);
+        }
+
+
+        // --- CONNECTIONS ---
+        let connPuzzle = [], connCategories = [], connSelected = [];
+        let connSolvedGroups = 0, connLives = 4;
+
+        function initConnections() {
+            connSelected = []; connSolvedGroups = 0; connLives = 4;
+            document.getElementById('conn-lives').innerText = connLives;
+            document.getElementById('conn-submit-btn').disabled = true;
+            document.getElementById('conn-submit-btn').classList.replace('opacity-100', 'opacity-50');
+            document.getElementById('conn-submit-btn').classList.replace('cursor-pointer', 'cursor-not-allowed');
+            generateConnectionsPuzzle();
+            renderConnBoard();
+        }
+
+        function generateConnectionsPuzzle() {
+            let catMap = {};
+            mcsData.forEach(mc => {
+                mc.categories.forEach(cat => {
+                    if (!catMap[cat]) catMap[cat] = [];
+                    catMap[cat].push(mc.name);
+                });
+            });
+            
+            let allCats = Object.keys(catMap).filter(c => catMap[c].length >= 4);
+            let attempts = 0;
+            
+            while (attempts < 100) {
+                attempts++;
+                let shuffledCats = [...allCats].sort(() => dailyRandom() - 0.5);
+                let selectedCats = shuffledCats.slice(0, 4);
+                let chosenMcs = new Set();
+                let validPuzzle = true;
+                let puzzleStructure = [];
+                
+                for (let cat of selectedCats) {
+                    let availableMembers = catMap[cat].filter(mc => !chosenMcs.has(mc)).sort(() => dailyRandom() - 0.5);
+                    if (availableMembers.length < 4) { validPuzzle = false; break; }
+                    let groupMembers = availableMembers.slice(0, 4);
+                    groupMembers.forEach(m => chosenMcs.add(m));
+                    puzzleStructure.push({ category: cat, members: groupMembers });
+                }
+                
+                if (validPuzzle) {
+                    let ambiguity = false;
+                    let all16 = Array.from(chosenMcs);
+                    all16.forEach(mcName => {
+                        let matchingCats = 0;
+                        selectedCats.forEach(cat => { if (catMap[cat].includes(mcName)) matchingCats++; });
+                        if (matchingCats > 1) ambiguity = true;
+                    });
+                    
+                    if (!ambiguity) {
+                        connCategories = puzzleStructure;
+                        connPuzzle = [];
+                        puzzleStructure.forEach((c, idx) => {
+                            c.members.forEach(m => { connPuzzle.push({ name: m, category: c.category, catIdx: idx }); });
+                        });
+                        break;
+                    }
+                }
+            }
+            connPuzzle = connPuzzle.sort(() => dailyRandom() - 0.5);
+        }
+
+        function renderConnBoard() {
+            const board = document.getElementById('conn-board');
+            board.innerHTML = '';
+            
+            for (let i = 0; i < connSolvedGroups; i++) {
+                const catGroup = document.createElement('div');
+                catGroup.className = `col-span-4 rounded-xl p-3 text-center mb-2 animate-fade solved-group-${i} shadow-md`;
+                catGroup.innerHTML = `<div class="font-black text-lg uppercase tracking-wider">${connCategories[i].category}</div>
+                                      <div class="text-sm font-medium opacity-90 mt-1">${connCategories[i].members.join(', ')}</div>`;
+                board.appendChild(catGroup);
+            }
+            
+            connPuzzle.forEach(item => {
+                if (item.solved) return;
+                const btn = document.createElement('div');
+                btn.className = 'conn-item';
+                btn.innerText = item.name;
+                btn.onclick = () => toggleConnSelect(btn, item);
+                board.appendChild(btn);
+            });
+        }
+
+        function toggleConnSelect(el, item) {
+            if (el.classList.contains('conn-selected')) {
+                el.classList.remove('conn-selected');
+                connSelected = connSelected.filter(e => e.el !== el);
+            } else {
+                if (connSelected.length >= 4) return;
+                el.classList.add('conn-selected');
+                connSelected.push({ el: el, item: item });
+            }
+            
+            const btnSubmit = document.getElementById('conn-submit-btn');
+            if (connSelected.length === 4) {
+                btnSubmit.disabled = false;
+                btnSubmit.classList.replace('opacity-50', 'opacity-100');
+                btnSubmit.classList.replace('cursor-not-allowed', 'cursor-pointer');
+            } else {
+                btnSubmit.disabled = true;
+                btnSubmit.classList.replace('opacity-100', 'opacity-50');
+                btnSubmit.classList.replace('cursor-pointer', 'cursor-not-allowed');
+            }
+        }
+
+        function connDeselectAll() {
+            connSelected.forEach(obj => obj.el.classList.remove('conn-selected'));
+            connSelected = [];
+            const btnSubmit = document.getElementById('conn-submit-btn');
+            btnSubmit.disabled = true;
+            btnSubmit.classList.replace('opacity-100', 'opacity-50');
+            btnSubmit.classList.replace('cursor-pointer', 'cursor-not-allowed');
+        }
+
+        function connShuffle() {
+            let unsolved = connPuzzle.filter(i => !i.solved).sort(() => Math.random() - 0.5);
+            let newPuzzle = [], uIdx = 0;
+            connPuzzle.forEach(p => {
+                if (p.solved) newPuzzle.push(p); else { newPuzzle.push(unsolved[uIdx]); uIdx++; }
+            });
+            connPuzzle = newPuzzle;
+            connDeselectAll(); renderConnBoard();
+        }
+
+        function connSubmit() {
+            if (connSelected.length !== 4) return;
+            const checkCat = connSelected[0].item.category;
+            const isMatch = connSelected.every(obj => obj.item.category === checkCat);
+            
+            if (isMatch) {
+                connSelected.forEach(obj => obj.item.solved = true);
+                
+                let correctCatIdx = connSelected[0].item.catIdx;
+                let temp = connCategories[connSolvedGroups];
+                connCategories[connSolvedGroups] = connCategories[correctCatIdx];
+                connCategories[correctCatIdx] = temp;
+                
+                connPuzzle.forEach(p => {
+                    if(p.category === connCategories[connSolvedGroups].category) p.catIdx = connSolvedGroups;
+                    if(p.category === connCategories[correctCatIdx].category) p.catIdx = correctCatIdx;
+                });
+                
+                connSolvedGroups++;
+                connDeselectAll();
+                renderConnBoard();
+                
+                if (connSolvedGroups === 4) {
+                    setTimeout(() => {
+                        const title = "¡CONEXIÓN PERFECTA!";
+                        const desc = "Agrupaste a todos los MCs en sus 4 categorías ocultas.";
+                        lockMode('connections', true, title, desc);
+                        showUnifiedModal(true, title, desc);
+                    }, 500);
+                }
+            } else {
+                connLives--;
+                document.getElementById('conn-lives').innerText = connLives;
+                
+                let catCounts = {};
+                connSelected.forEach(obj => { catCounts[obj.item.category] = (catCounts[obj.item.category] || 0) + 1; });
+                const isOneAway = Object.values(catCounts).includes(3);
+                
+                if (isOneAway) showMessage('¡Estás a un MC de distancia!', 'conn-msg');
+                else showMessage('Combinación incorrecta', 'conn-msg');
+                
+                connDeselectAll();
+                
+                if (connLives === 0) {
+                    setTimeout(() => {
+                        const title = "¡VIDAS AGOTADAS!";
+                        const desc = "No lograste descifrar todas las conexiones. Suerte mañana.";
+                        lockMode('connections', false, title, desc);
+                        showUnifiedModal(false, title, desc);
+                    }, 500);
+                }
+            }
+        }
+
+        // --- BATALLA ---
+        let batallaTarget = null;
+        function initBatalla() {
+            const bIdx = Math.floor(dailyRandom() * batallasData.length);
+            batallaTarget = batallasData[bIdx];
+            
+            document.getElementById('batalla-evento').innerText = batallaTarget.evento;
+            document.getElementById('batalla-metadata').innerText = `${batallaTarget.country} • ${batallaTarget.year}`;
+            
+            const flip = dailyRandom() > 0.5;
+            const mcLeft = flip ? batallaTarget.mc2 : batallaTarget.mc1;
+            const mcRight = flip ? batallaTarget.mc1 : batallaTarget.mc2;
+            
+            document.getElementById('btn-mc1').innerText = mcLeft; document.getElementById('btn-mc1').dataset.mc = mcLeft;
+            document.getElementById('btn-mc2').innerText = mcRight; document.getElementById('btn-mc2').dataset.mc = mcRight;
+        }
+
+        function guessBatalla(btnNum) {
+            const chosenMC = document.getElementById(`btn-mc${btnNum}`).dataset.mc;
+            const isCorrect = chosenMC === batallaTarget.ganador;
+            
+            if (isCorrect) {
+                const title = "¡VEREDICTO CORRECTO!";
+                const desc = `Históricamente, ${batallaTarget.ganador} se llevó la victoria.`;
+                lockMode('batalla', true, title, desc);
+                showUnifiedModal(true, title, desc);
+            } else {
+                const title = "¡VEREDICTO INCORRECTO!";
+                const desc = `El ganador real de esta batalla fue ${batallaTarget.ganador}.`;
+                lockMode('batalla', false, title, desc);
+                showUnifiedModal(false, title, desc);
+            }
+        }
+        
+        // Startup
+        window.addEventListener('DOMContentLoaded', () => {
+            startTimer();
+            updateLobbyStatus();
+        });
+    </script>
+</body>
+</html>
